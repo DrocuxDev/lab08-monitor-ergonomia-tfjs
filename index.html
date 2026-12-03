@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor Inteligente de Ergonomía - SENATI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #efede7;
+      --card: #ffffff;
+      --border: #ddd8ce;
+      --ink: #18181b;
+      --muted: #71717a;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 18px;
+    }
+    .shell { width: 100%; max-width: 920px; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    h1 { font-size: clamp(1.5rem, 2.8vw, 2.05rem); font-weight: 700; letter-spacing: -0.02em; }
+    h1 span { font-weight: 500; color: var(--muted); }
+    .mini-semaforo {
+      background: #18181b;
+      padding: 7px 11px;
+      border-radius: 999px;
+      display: flex;
+      gap: 6px;
+    }
+    .mini-dot { width: 9px; height: 9px; border-radius: 50%; opacity: 0.35; }
+    .mini-dot.r { background: #ef4444; }
+    .mini-dot.a { background: #f59e0b; }
+    .mini-dot.g { background: #22c55e; }
+    .mini-dot.on { opacity: 1; box-shadow: 0 0 8px currentColor; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+    .cam-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+    .cam-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .cam-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+    .pulse { width: 7px; height: 7px; border-radius: 50%; background: #a1a1aa; }
+    .pulse.live { background: #ef4444; }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #9ca3af;
+      border-radius: 12px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    #canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border: 3px solid #f59e0b;
+      z-index: 2;
+      pointer-events: none;
+      transition: border-color 180ms ease;
+    }
+    .tl { top: 12px; left: 12px; border-right: 0; border-bottom: 0; }
+    .tr { top: 12px; right: 12px; border-left: 0; border-bottom: 0; }
+    .bl { bottom: 12px; left: 12px; border-right: 0; border-top: 0; }
+    .br { bottom: 12px; right: 12px; border-left: 0; border-top: 0; }
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.55);
+      gap: 8px;
+      font-size: 13px;
+    }
+    .placeholder.hidden { display: none; }
+    .err-msg { color: #fecaca; font-size: 12px; font-weight: 600; display: none; }
+    .err-msg.show { display: block; }
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 999px;
+      background: #18181b;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary.active { background: #d6d3cb; color: #18181b; }
+    .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+    .right-col { display: flex; flex-direction: column; gap: 14px; }
+    .status-card { display: flex; align-items: center; gap: 16px; }
+    .semaforo {
+      background: #18181b;
+      padding: 10px 8px;
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .bulb { width: 22px; height: 22px; border-radius: 50%; background: #3f3f46; transition: all 150ms ease; }
+    .bulb.rojo.on { background: #ef4444; box-shadow: 0 0 14px #ef4444; }
+    .bulb.amarillo.on { background: #f59e0b; box-shadow: 0 0 14px #f59e0b; }
+    .bulb.verde.on { background: #22c55e; box-shadow: 0 0 14px #22c55e; }
+    .status-label { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; }
+    .status-title { font-size: 20px; font-weight: 700; margin: 2px 0 4px; }
+    .status-sub { font-size: 12px; color: var(--muted); }
+    .probs-title { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 12px; }
+    .prob-row { margin-bottom: 12px; }
+    .prob-row:last-child { margin-bottom: 0; }
+    .prob-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; font-weight: 500; }
+    .prob-head span:last-child { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+    .track { width: 100%; height: 6px; background: #eceae4; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: 0%; border-radius: 999px; transition: width 140ms ease; }
+    .fill.verde { background: var(--green); }
+    .fill.rojo { background: var(--red); }
+    .fill.amarillo { background: var(--amber); }
+    .bottom-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .alert-box { display: flex; align-items: center; gap: 10px; }
+    .alert-num { font-size: 28px; font-weight: 700; line-height: 1; }
+    .alert-txt { font-size: 12px; color: var(--muted); line-height: 1.25; }
+    .voice-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .voice-toggle input { width: 17px; height: 17px; accent-color: #18181b; cursor: pointer; }
+    footer { text-align: center; margin-top: 16px; font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <div class="kicker">LAB 08 · TEACHABLE MACHINE POSE</div>
+        <h1>Monitor de Ergonomía <span>ML</span></h1>
+      </div>
+      <div class="mini-semaforo" aria-hidden="true">
+        <span class="mini-dot r" id="miniR"></span>
+        <span class="mini-dot a" id="miniA"></span>
+        <span class="mini-dot g" id="miniG"></span>
+      </div>
+    </header>
+
+    <section class="grid">
+      <article class="card cam-card">
+        <div class="cam-meta">
+          <span class="cam-badge"><span class="pulse" id="pulseDot"></span> POSENET · 17 PUNTOS</span>
+          <span id="techInfo">webgl · -- ms</span>
+        </div>
+        <div class="stage">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <canvas id="canvas"></canvas>
+          <div class="placeholder" id="placeholder">
+            <strong>Cámara en espera</strong>
+            <span>Presiona Iniciar Monitoreo para detectar puntos clave con PoseNet.</span>
+            <span class="err-msg" id="errMsg"></span>
+          </div>
+        </div>
+        <button id="btnIniciar" class="btn-primary" onclick="alternarMonitoreo()">Iniciar Monitoreo</button>
+      </article>
+
+      <section class="right-col">
+        <article class="card status-card">
+          <div class="semaforo" aria-label="Semáforo de postura">
+            <span class="bulb rojo" id="luzRoja"></span>
+            <span class="bulb amarillo" id="luzAmarilla"></span>
+            <span class="bulb verde" id="luzVerde"></span>
+          </div>
+          <div>
+            <div class="status-label">ESTADO</div>
+            <div class="status-title" id="estadoTitulo">Esperando inicio...</div>
+            <div class="status-sub" id="estadoDetalle">La alerta se activa tras 3 s seguidos de mala postura.</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="probs-title">PROBABILIDADES</div>
+          <div id="metricas">
+            <div class="prob-row"><div class="prob-head"><span>Postura Correcta</span><span>0.0%</span></div><div class="track"><div class="fill verde"></div></div></div>
+            <div class="prob-row"><div class="prob-head"><span>Mala Postura</span><span>0.0%</span></div><div class="track"><div class="fill rojo"></div></div></div>
+            <div class="prob-row"><div class="prob-head"><span>Ausente</span><span>0.0%</span></div><div class="track"><div class="fill amarillo"></div></div></div>
+          </div>
+        </article>
+
+        <article class="card bottom-card">
+          <div class="alert-box">
+            <span class="alert-num" id="contadorAlertas">0</span>
+            <span class="alert-txt">alertas de<br>mala postura</span>
+          </div>
+          <label class="voice-toggle">
+            <input type="checkbox" id="toggleVoz" checked />
+            <span>Alerta por voz</span>
+          </label>
+        </article>
+      </section>
+    </section>
+
+    <footer>Procesado en tu navegador · ningún video sale de tu PC</footer>
+  </main>
+
+  <!-- Librerías de TensorFlow.js y Teachable Machine Pose -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+
+  <script>
+    const URL_MODELO = "./my_pose_model/";
+    const UMBRAL_CONFIANZA = 0.8;
+    const UMBRAL_MS_MALA_POSTURA = 3000;
+
+    let model, webcam, ctx, maxPredictions;
+    let alertas = 0;
+    let enMalaPostura = false;
+    let inicioMalaPostura = null;
+    let activo = false;
+    let rafId = null;
+
+    function alternarMonitoreo() {
+      if (activo) detenerMonitoreo();
+      else iniciar();
+    }
+
+    function detenerMonitoreo() {
+      activo = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (webcam) { try { webcam.stop(); } catch (_) {} }
+      inicioMalaPostura = null;
+      enMalaPostura = false;
+      document.getElementById("pulseDot").classList.remove("live");
+      document.getElementById("placeholder").classList.remove("hidden");
+      const btn = document.getElementById("btnIniciar");
+      btn.disabled = false;
+      btn.classList.remove("active");
+      btn.textContent = "Iniciar Monitoreo";
+      actualizarSemaforo("amarillo", "Esperando inicio...", "La alerta se activa tras 3 s seguidos de mala postura.");
+    }
+
+    async function iniciar() {
+      const btn = document.getElementById("btnIniciar");
+      const errMsg = document.getElementById("errMsg");
+      errMsg.classList.remove("show");
+      btn.disabled = true;
+      btn.textContent = "Cargando modelo...";
+      document.getElementById("estadoTitulo").textContent = "Cargando modelo...";
+
+      try {
+        const modelURL = URL_MODELO + "model.json";
+        const metadataURL = URL_MODELO + "metadata.json";
+        if (!model) {
+          model = await tmPose.load(modelURL, metadataURL);
+          maxPredictions = model.getTotalClasses();
+        }
+        const size = 320;
+        webcam = new tmPose.Webcam(size, size, true);
+        await webcam.setup();
+        await webcam.play();
+
+        const canvas = document.getElementById("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        ctx = canvas.getContext("2d");
+
+        activo = true;
+        btn.disabled = false;
+        btn.classList.add("active");
+        btn.textContent = "Monitoreo activo";
+        document.getElementById("pulseDot").classList.add("live");
+        document.getElementById("placeholder").classList.add("hidden");
+        rafId = window.requestAnimationFrame(loop);
+      } catch (err) {
+        detenerMonitoreo();
+        errMsg.textContent = "No se pudo acceder a la cámara o cargar el modelo: " + (err.message || "error");
+        errMsg.classList.add("show");
+      }
+    }
+
+    async function loop() {
+      if (!activo) return;
+      webcam.update();
+      await predecir();
+      if (activo) rafId = window.requestAnimationFrame(loop);
+    }
+
+    function hablarAlerta() {
+      const vozActiva = document.getElementById("toggleVoz").checked;
+      if (!vozActiva || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance("Corrige tu postura");
+      msg.lang = "es-ES";
+      window.speechSynthesis.speak(msg);
+    }
+
+    function actualizarSemaforo(color, titulo, detalle) {
+      document.getElementById("luzRoja").classList.toggle("on", color === "rojo");
+      document.getElementById("luzAmarilla").classList.toggle("on", color === "amarillo");
+      document.getElementById("luzVerde").classList.toggle("on", color === "verde");
+      document.getElementById("miniR").classList.toggle("on", color === "rojo");
+      document.getElementById("miniA").classList.toggle("on", color === "amarillo");
+      document.getElementById("miniG").classList.toggle("on", color === "verde");
+      document.getElementById("estadoTitulo").textContent = titulo;
+      document.getElementById("estadoDetalle").textContent = detalle;
+      const hex = color === "verde" ? "#16a34a" : color === "rojo" ? "#dc2626" : "#d97706";
+      document.querySelectorAll(".corner").forEach((c) => { c.style.borderColor = hex; });
+    }
+
+    async function predecir() {
+      const t0 = performance.now();
+      const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+      const predicciones = await model.predict(posenetOutput);
+      const ms = Math.max(1, Math.round(performance.now() - t0));
+      const backend = (window.tf && tf.getBackend) ? tf.getBackend() : "webgl";
+      document.getElementById("techInfo").textContent = `${backend} · ${ms} ms`;
+
+      let mejor = predicciones[0];
+      let htmlMetricas = "";
+      for (let i = 0; i < maxPredictions; i++) {
+        const p = predicciones[i];
+        const prob = (p.probability * 100).toFixed(1);
+        const low = p.className.toLowerCase();
+        const clsColor = low.includes("correcta") ? "verde" : low.includes("mala") ? "rojo" : "amarillo";
+        htmlMetricas += `<div class="prob-row"><div class="prob-head"><span>${p.className}</span><span>${prob}%</span></div><div class="track"><div class="fill ${clsColor}" style="width:${prob}%"></div></div></div>`;
+        if (p.probability > mejor.probability) mejor = p;
+      }
+      document.getElementById("metricas").innerHTML = htmlMetricas;
+
+      const nombre = mejor.className.toLowerCase();
+      if (nombre.includes("mala") && mejor.probability >= UMBRAL_CONFIANZA) {
+        if (inicioMalaPostura === null) inicioMalaPostura = Date.now();
+        const transcurrido = Date.now() - inicioMalaPostura;
+        if (transcurrido >= UMBRAL_MS_MALA_POSTURA) {
+          actualizarSemaforo("rojo", "¡ALERTA! Corrige tu postura", "Mala postura sostenida por más de 3 s.");
+          if (!enMalaPostura) {
+            alertas++;
+            document.getElementById("contadorAlertas").textContent = alertas;
+            hablarAlerta();
+            enMalaPostura = true;
+          }
+        } else {
+          const rest = ((UMBRAL_MS_MALA_POSTURA - transcurrido) / 1000).toFixed(1);
+          actualizarSemaforo("amarillo", "Posible mala postura...", `Confirmando alerta en ${rest} s.`);
+        }
+      } else if (nombre.includes("correcta") && mejor.probability >= UMBRAL_CONFIANZA) {
+        inicioMalaPostura = null;
+        enMalaPostura = false;
+        actualizarSemaforo("verde", "Postura Correcta", "Espalda y cabeza alineadas frente a la pantalla.");
+      } else {
+        inicioMalaPostura = null;
+        enMalaPostura = false;
+        actualizarSemaforo("amarillo", "Ausente / en pausa", "La alerta se activa tras 3 s seguidos de mala postura.");
+      }
+
+      dibujarEsqueleto(pose);
+    }
+
+    function dibujarEsqueleto(pose) {
+      if (!webcam.canvas) return;
+      ctx.drawImage(webcam.canvas, 0, 0);
+      if (pose) {
+        const minConfianza = 0.5;
+        tmPose.drawKeypoints(pose.keypoints, minConfianza, ctx);
+        tmPose.drawSkeleton(pose.keypoints, minConfianza, ctx);
+      }
+    }
+  </script>
+</body>
+</html>
