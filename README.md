@@ -2,12 +2,16 @@
 
 Aplicación web desarrollada para el **Taller de Desarrollo de Aplicaciones con Machine Learning — Seminario IA 502 (SENATI)** que detecta la postura corporal en tiempo real mediante **Teachable Machine Pose** y **TensorFlow.js**, dibujando el esqueleto de 17 puntos clave sobre un `<canvas>` e integrando semáforo de estado, temporizador continuo de 3 segundos y alerta por voz (`SpeechSynthesis`).
 
+## Demo en vivo
+
+- **GitHub Pages:** https://drocuxdev.github.io/lab08-monitor-ergonomia-tfjs/
+
 ## Estructura del proyecto
 
 ```text
 lab08-monitor-ergonomia/
 ├── index.html          # Aplicación web (interfaz tipo semáforo + PoseNet + retos)
-├── vercel.json         # Configuración de despliegue estático en Vercel
+├── vercel.json         # Configuración de despliegue estático
 ├── README.md           # Documentación del proyecto
 └── my_pose_model/
     ├── model.json      # Arquitectura de la cabeza clasificadora sobre PoseNet
